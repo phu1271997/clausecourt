@@ -45,9 +45,14 @@ that line:
     - matches severity by **band** (LOW `0-33` / MED `34-66` / HIGH `67-100`)
       so two juries writing different integers within the same band still
       consense,
-    - requires **at least 2 of 3 cited precedents to overlap** between the
-      leader's and the validator's independent runs — an analogical-reasoning
-      check that a format-only validator cannot perform,
+    - requires precedent overlap of
+      `min(2, len(leader_cites), len(validator_cites))`, so two juries that
+      both cite the **same single analogous case** from a one-case pool
+      consense at overlap `1`, two juries that both cite the top-3 must
+      agree on at least `2` of them, and one jury citing nothing while the
+      other cites something is still treated as disagreement — an
+      analogical-reasoning check that a format-only validator cannot
+      perform,
     - **derives** the appeal `overturned` flag from the verdict delta rather
       than trusting a free-form LLM field, so an attacker who crafts evidence
       to flip that flag while keeping the verdict stable cannot fool the
@@ -90,7 +95,7 @@ same inputs and requires ALL of:
 |---|---|
 | `verdict` (adjudication) or `new_verdict` (appeal) | exact match after normalization |
 | `severity` / `new_severity` | same band: `LOW 0-33 / MED 34-66 / HIGH 67-100` |
-| `precedents` | `\|leader ∩ mine\| >= 2` after sort/dedupe/cap-to-3; both empty is OK, one empty + one non-empty is NOT |
+| `precedents` | `\|leader ∩ mine\| >= min(2, \|leader\|, \|mine\|)` after sort/dedupe/cap-to-3; both empty is OK; one empty + one non-empty is NOT; a one-analog pool cited once by both juries consenses at overlap `1` |
 | `overturned` (appeal only) | boolean derived from `new_verdict != original_verdict`, must match |
 
 Two validators writing different `reason` strings, different confidence

@@ -282,6 +282,64 @@ def test_appeal_limit_enforced(direct_vm, direct_deploy):
 # ------------------------------------------------------------- precedent pool
 
 
+def test_validator_consenses_on_single_analog_pool(direct_vm, direct_deploy):
+    """Regression for reviewer feedback: when the precedent pool contains a
+    single valid analogous case, two juries that both cite it must reach
+    consensus. Under the previous flat `MIN_PRECEDENT_OVERLAP = 2` rule the
+    overlap (1) fell short of the required (2) and adjudicate reverted. The
+    required overlap now scales to `min(2, |leader|, |validator|)`, so a
+    one-analog pool cited by both juries consenses at overlap 1."""
+    c = direct_deploy(CONTRACT)
+    c.register_clause("Rule", "X")
+    _mock_ok(
+        direct_vm,
+        {"verdict": "APPLIES", "severity": 70, "precedents": [], "reason": "seed"},
+    )
+    c.adjudicate("0", "First situation.", "https://example.com/1")
+
+    direct_vm.clear_mocks()
+    _mock_ok(
+        direct_vm,
+        {
+            "verdict": "APPLIES",
+            "severity": 70,
+            "precedents": ["0"],
+            "reason": "cites the sole analog",
+        },
+    )
+    # Under the old validator this call would revert with a consensus failure.
+    c.adjudicate("0", "Second situation.", "https://example.com/2")
+    case = json.loads(c.get_case("1"))
+    assert case["status"] == "RESOLVED"
+    assert case["precedents"] == ["0"]
+
+    # Explicit validator check: matching single-analog payload passes.
+    matching_payload = json.dumps(
+        {
+            "verdict": "APPLIES",
+            "severity": 71,
+            "precedents": ["0"],
+            "reason": "different wording, same conclusion",
+        },
+        sort_keys=True,
+    )
+    ok = direct_vm.run_validator(leader_result=matching_payload)
+    assert ok is True
+
+    # One-empty / one-cited is still disagreement.
+    empty_payload = json.dumps(
+        {
+            "verdict": "APPLIES",
+            "severity": 70,
+            "precedents": [],
+            "reason": "found no analog",
+        },
+        sort_keys=True,
+    )
+    ok = direct_vm.run_validator(leader_result=empty_payload)
+    assert ok is False
+
+
 def test_precedent_pool_grows_over_resolved_cases(direct_vm, direct_deploy):
     c = direct_deploy(CONTRACT)
     c.register_clause("Rule text", "X")

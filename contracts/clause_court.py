@@ -31,9 +31,14 @@ from dataclasses import dataclass
 #        - severity is compared by band (LOW 0-33 / MED 34-66 / HIGH 67-100),
 #          not by raw integer, so two juries that agree on severity but wrote
 #          different numbers still consense
-#        - precedent citations must overlap on at least 2 of 3 chosen case
-#          ids, which is a meaningful analogical-reasoning check that a
-#          format-only validator cannot perform
+#        - precedent citations must overlap by the minimum of
+#          MIN_PRECEDENT_OVERLAP, the leader's cite count, and the
+#          validator's cite count. This is the meaningful analogical-reasoning
+#          check: two juries that both cite the SAME single analogous case
+#          from a one-case pool DO consense (overlap 1 out of a required 1),
+#          two juries that cite the top-3 must agree on at least 2 of them,
+#          and one jury citing nothing while the other cites something is
+#          still treated as disagreement.
 #        - the appeal `overturned` flag is DERIVED from the verdict delta,
 #          never trusted from a free-form LLM field, so an LLM cannot fake
 #          agreement by copying a shape
@@ -62,6 +67,11 @@ from dataclasses import dataclass
 MAX_APPEALS_PER_CASE = 2
 MAX_PRECEDENT_POOL = 12
 TOP_K_PRECEDENTS = 3
+# Upper cap on how many precedent ids must overlap between leader and
+# validator. The actual required overlap is
+#     min(MIN_PRECEDENT_OVERLAP, len(leader_cites), len(validator_cites))
+# so a one-analog pool cited once by both juries consenses at overlap 1, and
+# a full top-3 requires the classic 2-of-3 match.
 MIN_PRECEDENT_OVERLAP = 2
 CLAUSE_TEXT_MAX = 4000
 SITUATION_TEXT_MAX = 2000
@@ -390,8 +400,13 @@ class Contract(gl.Contract):
             if not l_prec or not m_prec:
                 # One side found analogies, the other did not: no consensus.
                 return False
+            # Scale the required overlap by how many precedents each jury
+            # actually cited. If the pool contains a single truly analogous
+            # case, both juries cite that one id (overlap 1, required 1) and
+            # consense - the previous flat 2-of-3 rule wrongly rejected this.
+            required = min(MIN_PRECEDENT_OVERLAP, len(l_prec), len(m_prec))
             overlap = len(l_prec & m_prec)
-            return overlap >= MIN_PRECEDENT_OVERLAP
+            return overlap >= required
 
         raw = gl.vm.run_nondet_unsafe(leader_fn, validator_fn)
         p = json.loads(raw)
@@ -533,8 +548,9 @@ class Contract(gl.Contract):
                 return True
             if not l_prec or not m_prec:
                 return False
+            required = min(MIN_PRECEDENT_OVERLAP, len(l_prec), len(m_prec))
             overlap = len(l_prec & m_prec)
-            return overlap >= MIN_PRECEDENT_OVERLAP
+            return overlap >= required
 
         raw = gl.vm.run_nondet_unsafe(leader_fn, validator_fn)
         p = json.loads(raw)
