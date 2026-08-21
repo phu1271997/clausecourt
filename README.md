@@ -152,7 +152,7 @@ with the R25 ASCII pre-flight scan (the single most common cause of
 ## Deployment
 
 - **NETWORK**: `studionet` (`https://studio.genlayer.com`)
-- **CONTRACT_ADDRESS**: `0x54459203ef395C564881D0A1eef3d8DF1776A4d2`
+- **CONTRACT_ADDRESS**: `0x14047D0f57C68a1122aA9a7bB708e95a68522deD` (redeployed from current `main`; matches submitted source)
 - **CONTRACT_FILE**: [`contracts/clause_court.py`](contracts/clause_court.py)
 - **Tests**: `gltest tests/` — **11 passed** in direct mode
   (mocked LLM + web); log preserved as evidence in the commit history.
