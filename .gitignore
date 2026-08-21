@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtualenv
+.venv/
+venv/
+env/
+
+# gltest artifacts
+artifacts/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+*.swp
+
+# Frontend (this repo submits the STANDALONE contract only; frontend/ is a
+# local demo NOT part of the Intelligent Contracts contribution)
+frontend/
+node_modules/
+dist/
