@@ -144,6 +144,71 @@ See [DEPLOY.md](DEPLOY.md) for a step-by-step Studio checklist that starts
 with the R25 ASCII pre-flight scan (the single most common cause of
 `Could not load contract schema`).
 
+## Deployment
+
+- **NETWORK**: `studionet` (`https://studio.genlayer.com`)
+- **CONTRACT_ADDRESS**: `0x54459203ef395C564881D0A1eef3d8DF1776A4d2`
+- **CONTRACT_FILE**: [`contracts/clause_court.py`](contracts/clause_court.py)
+- **Tests**: `gltest tests/` — **11 passed** in direct mode
+  (mocked LLM + web); log preserved as evidence in the commit history.
+
+### Illustrative example — DAO "no voting after unsubscribe"
+
+Worked example produced against the direct-mode test suite (real result,
+not hand-waved). Same call sequence works against the deployed address on
+studionet; the numeric verdict comes from the mocked jury in tests, so on a
+live studionet run expect the same shape but a jury-dependent severity.
+
+```python
+# 1. Register the clause once
+contract.register_clause(
+    "Members must not vote after unsubscribing.",  # text
+    "DAO",                                          # jurisdiction tag
+)
+# -> clause_id = "0"
+
+# 2. Adjudicate a concrete situation against the clause. The jury fetches
+#    the URL live and rules.
+contract.adjudicate(
+    "0",                                            # clause_id
+    "Voter cast a ballot 5 minutes after unsubscribing.",  # situation
+    "https://example.com/log",                      # evidence_url
+)
+
+# 3. Read the ruling
+contract.get_case("0")
+```
+
+**Expected shape of `get_case("0")` (real test output, verdict/severity are
+jury-dependent on studionet):**
+
+```json
+{
+  "id": "0",
+  "clause_id": "0",
+  "situation": "Voter cast a ballot 5 minutes after unsubscribing.",
+  "evidence_url": "https://example.com/log",
+  "status": "RESOLVED",
+  "verdict": "APPLIES",
+  "severity": 82,
+  "severity_band": 2,
+  "reason": "The member cast a vote after unsubscribing.",
+  "precedents": [],
+  "appeal_count": 0,
+  "counter_argument": "",
+  "counter_evidence_url": "",
+  "appellant": "",
+  "original_verdict": ""
+}
+```
+
+If any party disputes the ruling, they call
+`appeal(case_id, counter_argument, counter_evidence_url)` then
+`resolve_appeal(case_id)`. The appellate jury re-adjudicates with primary +
+counter evidence in scope; the `overturned` flag is DERIVED from the verdict
+delta (never trusted from the LLM), so an OVERTURNED case has verifiable
+grounds on-chain.
+
 ## License
 
 MIT.
